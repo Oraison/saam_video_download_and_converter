@@ -198,7 +198,8 @@ public sealed class ToolManager
         if (IsValidExe(subTools))
             return subTools;
 
-        // 3) 개발/디버그 실행 시 상위 디렉토리(레포 루트) 탐색 (최대 5단계)
+#if DEBUG
+        // 3) 개발/디버그 실행 시에만 상위 디렉토리(레포 루트) 탐색 (최대 5단계)
         var current = new DirectoryInfo(baseDir);
         for (var i = 0; i < 5 && current?.Parent is not null; i++)
         {
@@ -207,6 +208,7 @@ public sealed class ToolManager
             if (IsValidExe(candidate))
                 return candidate;
         }
+#endif
 
         return null;
     }

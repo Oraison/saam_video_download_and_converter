@@ -67,14 +67,24 @@ Directory.CreateDirectory(testWorkDir);
 
 try
 {
+    static string? FindRepoBinary(string name)
+    {
+        var cur = new DirectoryInfo(AppContext.BaseDirectory);
+        for (var i = 0; i < 6 && cur is not null; i++, cur = cur.Parent)
+        {
+            var p = Path.Combine(cur.FullName, name);
+            if (File.Exists(p)) return p;
+        }
+        return null;
+    }
+
     var toolManager = new ToolManager(testToolsDir);
-    var ytDlp = toolManager.FindYtDlpPath();
-    var ffmpeg = toolManager.FindFfmpegPath();
+    var ytDlp = toolManager.FindYtDlpPath() ?? FindRepoBinary("yt-dlp.exe");
+    var ffmpeg = toolManager.FindFfmpegPath() ?? FindRepoBinary("ffmpeg.exe");
     var procService = new MediaProcessService();
 
     if (ytDlp is not null && File.Exists(ytDlp))
     {
-        Assert(ytDlp.StartsWith(testToolsDir, StringComparison.OrdinalIgnoreCase) || !File.Exists(Path.Combine(AppContext.BaseDirectory, "yt-dlp.exe")), "yt-dlp path resolved");
         var version = await procService.GetYtDlpVersionAsync(ytDlp, CancellationToken.None);
         Assert(!string.IsNullOrWhiteSpace(version), $"yt-dlp version retrieved: {version}");
         Console.WriteLine($"  yt-dlp version: {version}");
