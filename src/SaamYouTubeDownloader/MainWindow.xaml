@@ -1,0 +1,203 @@
+<Window x:Class="SaamYouTubeDownloader.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="사암교회 미디어 툴"
+        Width="500"
+        Height="590"
+        ResizeMode="CanMinimize"
+        WindowStartupLocation="CenterScreen"
+        Background="#F4F6F9"
+        FontFamily="Malgun Gothic, Segoe UI"
+        AllowDrop="True"
+        PreviewDragOver="Window_PreviewDragOver"
+        DragLeave="Window_DragLeave"
+        Drop="Window_Drop"
+        Closing="Window_Closing">
+
+    <Grid Margin="20,16,20,14">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- 1. 유튜브 다운로드 섹션 -->
+        <Border Grid.Row="0" Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="10" Padding="16,14" Margin="0,0,0,12">
+            <StackPanel>
+                <TextBlock Text="▶ 유튜브 다운로드 &amp; 자동 변환" FontSize="14" FontWeight="Bold" Foreground="#0F172A" Margin="0,0,0,10"/>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <Grid Grid.Column="0" Margin="0,0,8,0">
+                        <TextBox x:Name="UrlTextBox"
+                                 VerticalContentAlignment="Center"
+                                 Padding="10,7"
+                                 FontSize="13"
+                                 BorderBrush="#CBD5E1"
+                                 BorderThickness="1"
+                                 TextChanged="UrlTextBox_TextChanged"/>
+                        <TextBlock x:Name="UrlPlaceholderText"
+                                   Text="유튜브 링크를 붙여넣으세요"
+                                   Foreground="#94A3B8"
+                                   FontSize="13"
+                                   Margin="12,0,0,0"
+                                   VerticalAlignment="Center"
+                                   IsHitTestVisible="False"/>
+                    </Grid>
+
+                    <Button x:Name="BtnYoutube"
+                            Grid.Column="1"
+                            Content="다운로드"
+                            Background="#DC2626"
+                            Foreground="White"
+                            FontSize="13"
+                            MinWidth="84"
+                            Style="{StaticResource RoundedButtonStyle}"
+                            Click="BtnYoutube_Click"/>
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <!-- 2. PC 동영상 변환 섹션 -->
+        <Border Grid.Row="1" Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="10" Padding="16,14" Margin="0,0,0,12">
+            <StackPanel>
+                <TextBlock Text="🔄 PC 동영상 변환 (MP4 최적화)" FontSize="14" FontWeight="Bold" Foreground="#0F172A" Margin="0,0,0,10"/>
+
+                <Border x:Name="DropZoneBorder"
+                        Background="#F8FAFC"
+                        BorderBrush="#CBD5E1"
+                        BorderThickness="1.5"
+                        CornerRadius="8"
+                        Height="70"
+                        Padding="10">
+                    <TextBlock x:Name="DropZoneText"
+                               Text="📁 창 어디에든 동영상 파일을 드래그 앤 드롭하세요"
+                               FontSize="12.5"
+                               Foreground="#475569"
+                               TextAlignment="Center"
+                               VerticalAlignment="Center"
+                               HorizontalAlignment="Center"
+                               TextWrapping="Wrap"/>
+                </Border>
+
+                <Button x:Name="BtnBrowse"
+                        Content="또는 파일 탐색기로 열기"
+                        Margin="0,10,0,8"
+                        HorizontalAlignment="Center"
+                        Style="{StaticResource OutlineButtonStyle}"
+                        Click="BtnBrowse_Click"/>
+
+                <TextBlock x:Name="LblInput"
+                           Text="원본: 선택된 파일 없음"
+                           FontSize="12"
+                           Foreground="#64748B"
+                           TextTrimming="CharacterEllipsis"
+                           Margin="0,2,0,2"/>
+                <TextBlock x:Name="LblOutput"
+                           Text="출력: (자동 지정됨)"
+                           FontSize="12"
+                           Foreground="#64748B"
+                           TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+        </Border>
+
+        <!-- 3. 진행 상태 & 실행 버튼 섹션 -->
+        <Border Grid.Row="2" Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="10" Padding="16,14" Margin="0,0,0,12">
+            <StackPanel VerticalAlignment="Center">
+                <ProgressBar x:Name="ProgressBarControl"
+                             Height="14"
+                             Minimum="0"
+                             Maximum="100"
+                             Value="0"
+                             Foreground="#2563EB"
+                             Background="#E2E8F0"
+                             BorderThickness="0"/>
+
+                <TextBlock x:Name="LblStatus"
+                           Text="대기 중"
+                           FontSize="12.5"
+                           Foreground="#334155"
+                           HorizontalAlignment="Center"
+                           TextTrimming="CharacterEllipsis"
+                           Margin="0,8,0,12"/>
+
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                    <Button x:Name="BtnConvert"
+                            Content="변환 시작"
+                            Background="#16A34A"
+                            Foreground="White"
+                            FontSize="13.5"
+                            MinWidth="120"
+                            Style="{StaticResource RoundedButtonStyle}"
+                            Click="BtnConvert_Click"/>
+
+                    <Button x:Name="BtnCancel"
+                            Content="작업 취소"
+                            Background="#64748B"
+                            Foreground="White"
+                            FontSize="13"
+                            MinWidth="90"
+                            Margin="8,0,0,0"
+                            Visibility="Collapsed"
+                            Style="{StaticResource RoundedButtonStyle}"
+                            Click="BtnCancel_Click"/>
+
+                    <Button x:Name="BtnOpenFolder"
+                            Content="📂 완료된 파일 열기"
+                            Background="#2563EB"
+                            Foreground="White"
+                            FontSize="13"
+                            Margin="8,0,0,0"
+                            Visibility="Collapsed"
+                            Style="{StaticResource RoundedButtonStyle}"
+                            Click="BtnOpenFolder_Click"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- 4. 하단 업데이트 바 -->
+        <Grid Grid.Row="3">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <Button x:Name="BtnAppUpdate"
+                    Grid.Column="0"
+                    Content="프로그램 업데이트"
+                    Style="{StaticResource OutlineButtonStyle}"
+                    Click="BtnAppUpdate_Click"/>
+
+            <TextBlock x:Name="LblAppVersion"
+                       Grid.Column="1"
+                       Text="앱: v1.0.2"
+                       FontSize="11.5"
+                       FontStyle="Italic"
+                       Foreground="#64748B"
+                       VerticalAlignment="Center"
+                       Margin="8,0,0,0"/>
+
+            <TextBlock x:Name="LblEngineVersion"
+                       Grid.Column="3"
+                       Text="버전 확인 중..."
+                       FontSize="11.5"
+                       FontStyle="Italic"
+                       Foreground="#64748B"
+                       VerticalAlignment="Center"
+                       Margin="0,0,8,0"/>
+
+            <Button x:Name="BtnEngineUpdate"
+                    Grid.Column="4"
+                    Content="엔진 업데이트"
+                    Style="{StaticResource OutlineButtonStyle}"
+                    Click="BtnEngineUpdate_Click"/>
+        </Grid>
+    </Grid>
+</Window>

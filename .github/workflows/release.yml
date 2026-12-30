@@ -1,0 +1,139 @@
+name: Build and Release (Windows x64)
+
+on:
+  push:
+    branches:
+      - master
+      - main
+    tags:
+      - "v*"
+  pull_request:
+    branches:
+      - master
+      - main
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "릴리즈할 버전 태그 (예: v1.1.0, 비워두면 빌드/테스트만 수행)"
+        required: false
+        default: ""
+      release_notes:
+        description: "릴리즈 노트 (비워두면 자동 생성)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Resolve release version
+        id: meta
+        shell: pwsh
+        run: |
+          $tag = ""
+          $shouldRelease = "false"
+
+          if ($env:GITHUB_REF_TYPE -eq "tag" -and $env:GITHUB_REF_NAME -like "v*") {
+            $tag = $env:GITHUB_REF_NAME
+            $shouldRelease = "true"
+          } elseif ("${{ inputs.tag }}" -ne "") {
+            $tag = "${{ inputs.tag }}".Trim()
+            if ($tag -notmatch '^v\d+\.\d+\.\d+([.-][0-9A-Za-z]+)*$') {
+              Write-Error "Invalid version tag format: $tag (expected e.g. v1.1.0)"
+              exit 1
+            }
+            $shouldRelease = "true"
+          }
+
+          echo "tag=$tag" >> $env:GITHUB_OUTPUT
+          echo "should_release=$shouldRelease" >> $env:GITHUB_OUTPUT
+
+      - name: Sync version into source files
+        if: steps.meta.outputs.tag != ''
+        shell: pwsh
+        run: |
+          $tag = "${{ steps.meta.outputs.tag }}"
+          $numericVersion = $tag.TrimStart('v', 'V')
+
+          $constantsPath = "src/SaamYouTubeDownloader/Models/AppConstants.cs"
+          $constants = Get-Content -Raw -Encoding UTF8 $constantsPath
+          $constants = $constants -replace 'AppVersion\s*=\s*"[^"]+"', "AppVersion = `"$tag`""
+          Set-Content -Path $constantsPath -Value $constants -Encoding UTF8 -NoNewline
+
+          $csprojPath = "src/SaamYouTubeDownloader/SaamYouTubeDownloader.csproj"
+          $csproj = Get-Content -Raw -Encoding UTF8 $csprojPath
+          $csproj = $csproj -replace '<Version>[^<]+</Version>', "<Version>$numericVersion</Version>"
+          Set-Content -Path $csprojPath -Value $csproj -Encoding UTF8 -NoNewline
+
+          Write-Host "Synced app version to $tag ($numericVersion)"
+
+      - name: Run unit tests
+        shell: pwsh
+        run: |
+          dotnet run --project tests/SaamYouTubeDownloader.Tests/SaamYouTubeDownloader.Tests.csproj -c Release
+
+      - name: Publish single-file executable (win-x64)
+        shell: pwsh
+        run: |
+          dotnet publish src/SaamYouTubeDownloader/SaamYouTubeDownloader.csproj `
+            -c Release `
+            -r win-x64 `
+            --self-contained true `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true `
+            -p:DebugType=None `
+            -p:DebugSymbols=false `
+            -o dist
+
+          Get-Item dist/saam_youtube_downloader.exe | Select-Object Name, Length
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: saam_youtube_downloader-win-x64
+          path: dist/saam_youtube_downloader.exe
+          if-no-files-found: error
+
+      - name: Create or update GitHub Release
+        if: steps.meta.outputs.should_release == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $tag = "${{ steps.meta.outputs.tag }}"
+          $notes = "${{ inputs.release_notes }}".Trim()
+          $exePath = "dist/saam_youtube_downloader.exe"
+
+          # 이미 같은 태그의 릴리즈가 있으면 에셋만 덮어쓰기, 없으면 새로 생성
+          $prevPref = $ErrorActionPreference
+          $ErrorActionPreference = "Continue"
+          gh release view $tag *> $null
+          $releaseExists = ($LASTEXITCODE -eq 0)
+          $ErrorActionPreference = $prevPref
+
+          if ($releaseExists) {
+            Write-Host "Release $tag already exists. Uploading updated asset..."
+            gh release upload $tag $exePath --clobber
+          } else {
+            Write-Host "Creating new release $tag..."
+            if ($notes -ne "") {
+              gh release create $tag $exePath --title "$tag" --notes "$notes"
+            } else {
+              gh release create $tag $exePath --title "$tag" --generate-notes
+            }
+          }
